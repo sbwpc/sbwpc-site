@@ -20,8 +20,10 @@ What it does
 
 Safe by design
   - Dry run by default. Nothing is written without --apply.
-  - Skips any document that has an unpublished draft (someone is mid-edit in the Studio) and says so.
-    Publish or discard that draft, then run the script again.
+  - Skips any page, setting or endorsement that has an unpublished draft (someone is mid-edit in the Studio) and
+    says so. Publish or discard that draft, then run the script again.
+  - Board members with a draft still get their email: it is set on the live record and on the draft, and nothing
+    else in the draft is touched, so nobody's unpublished edits are lost.
   - Each change checks the document's current revision, so a concurrent edit makes the write fail
     instead of being overwritten.
   - Safe to run twice: changes that are already in place are skipped.
@@ -170,6 +172,13 @@ def drafts_exist(ids):
 # ---------------------------------------------------------------- the edits (each takes a document dict and returns the new one)
 
 
+def photo_done(d, ph):
+    cur = d
+    for part in ph['path'].split('.'):
+        cur = (cur or {}).get(part)
+    return bool(cur) and cur.get('alt') == ph['alt']
+
+
 def edit_settings(d):
     d['footerAbout'] = FOOTER_ABOUT
     nav = d.get('nav', [])
@@ -233,9 +242,17 @@ def main():
     touched = set(ids) | {p['_id'] for p in people} | {e['_id'] for e in endorse}
     blocked = drafts_exist(sorted(touched))
     for b in sorted(blocked):
-        note('SKIPPED', f'{b} has an unpublished draft in the Studio. Publish or discard the draft, then run this again.')
+        if b.startswith('person-'):
+            note('DRAFT', f'{b} has an unpublished draft. Only the email is set, on both the live record and the draft. Nothing else in the draft is touched.')
+        else:
+            note('SKIPPED', f'{b} has an unpublished draft in the Studio. Publish or discard the draft, then run this again.')
     if not TOKEN:
         note('NOTE', 'No token set, so unpublished drafts were not checked. Set SANITY_WRITE_TOKEN to check them.')
+
+    person_drafts = {}
+    if TOKEN and blocked:
+        for d in query('*[_id in $ids]', raw=True, ids=['drafts.' + i for i in sorted(blocked) if i.startswith('person-')]):
+            person_drafts[d['_id'].replace('drafts.', '', 1)] = d
 
     def plan(doc_id, fn, label):
         d = docs.get(doc_id)
@@ -296,13 +313,20 @@ def main():
             if p.get('email') == 'info@sbwpc.org':
                 note('LEFT', f'Board: {p["name"]} is not on the email list, still uses info@sbwpc.org. Confirm an address, then add them to BOARD_EMAILS.')
             continue
-        if p['_id'] in blocked:
-            continue
+        changed = False
         if p.get('email') != want:
             n = copy.deepcopy(p)
             n['email'] = want
             ops.append((p['_id'], p, n))
-            note('CHANGE', f'Board: {p["name"]} pop-up emails {want}')
+            changed = True
+        dr = person_drafts.get(p['_id'])
+        if dr is not None and dr.get('email') != want:
+            nd = copy.deepcopy(dr)
+            nd['email'] = want
+            ops.append((dr['_id'], dr, nd))
+            changed = True
+        if changed:
+            note('CHANGE', f'Board: {p["name"]} pop-up emails {want}' + (' (also set on the unpublished draft)' if dr is not None else ''))
 
     # photos
     for ph in PHOTOS:
@@ -310,6 +334,9 @@ def main():
         if not d or ph['doc'] in blocked:
             continue
         path = os.path.join(IMAGES, ph['file'])
+        if photo_done(d, ph):
+            note('ALREADY', f'Photo: {d["title"]} header already has {ph["file"]}')
+            continue
         if not os.path.exists(path):
             note('MISSING', f'Photo file not found: {path}')
             continue
@@ -347,7 +374,7 @@ def main():
     for ph in PHOTOS:
         d = docs.get(ph['doc'])
         path = os.path.join(IMAGES, ph['file'])
-        if not d or ph['doc'] in blocked or not os.path.exists(path):
+        if not d or ph['doc'] in blocked or not os.path.exists(path) or photo_done(d, ph):
             continue
         ctype = mimetypes.guess_type(path)[0] or 'application/octet-stream'
         up = http('POST', f'{HOST}/assets/images/{DATASET}?filename=' + urllib.parse.quote(ph['file']),

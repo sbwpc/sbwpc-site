@@ -147,8 +147,9 @@ def query(groq, raw=False, **params):
     q = {'query': groq}
     for k, v in params.items():
         q['$' + k] = json.dumps(v)
-    if raw:
-        q['perspective'] = 'raw'
+    # Published documents only, unless raw is asked for. With a token the API would otherwise hand back drafts too,
+    # and the script would edit someone's unpublished work.
+    q['perspective'] = 'raw' if raw else 'published'
     return http('GET', f'{HOST}/data/query/{DATASET}?' + urllib.parse.urlencode(q), auth=raw or bool(TOKEN))['result']
 
 

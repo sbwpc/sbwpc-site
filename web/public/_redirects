@@ -62,3 +62,13 @@
 /sitemap.xml                       /sitemap-index.xml              301
 http://www.sbwpc.org/*             https://sbwpc.org/:splat        301!
 https://www.sbwpc.org/*            https://sbwpc.org/:splat        301!
+
+# Archived pages (the Archived switch in the Studio). Netlify only uses a rule like these when no page exists at the
+# address, so switching a page back on brings it back without touching this file. They are temporary (302).
+/news                      /                       302
+/advocacy/explainers       /advocacy               302
+/elections                 /elections/endorsements 302
+/elections/past            /elections/endorsements 302
+/elections/governors-race  /elections/endorsements 302
+/elections/candidate-forums /elections/endorsements 302
+/take-action               /advocacy               302

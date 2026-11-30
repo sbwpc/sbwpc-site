@@ -15,7 +15,7 @@ let message = ''
 if (!previewReady()) {
   message = 'Preview is not switched on yet.'
 } else {
-  const {pages, posts, events} = await loadAll()
+  const {pages, archivedPages, posts, events} = await loadAll()
   if (raw === '' || raw === 'home') {
     view = HomeView
     props = {page: pages.find((p) => p.path === 'home')}
@@ -31,7 +31,7 @@ if (!previewReady()) {
     props = {event: events.find((e) => e.slug?.current === raw.slice(7))}
   }
   if (!view) {
-    const page = pages.find((p) => p.path === raw)
+    const page = pages.find((p) => p.path === raw) || archivedPages.find((p) => p.path === raw)
     if (page) {
       view = PageView
       props = {page, related: explainersAfter(pages, page)}

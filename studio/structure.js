@@ -1,5 +1,6 @@
 // Sidebar layout editors see in the Studio.
 // Order: the jobs done most often first, then pages, then lists that rarely change.
+import {ArchiveIcon} from '@sanity/icons/Archive'
 import {CalendarIcon} from '@sanity/icons/Calendar'
 import {CogIcon} from '@sanity/icons/Cog'
 import {ComposeIcon} from '@sanity/icons/Compose'
@@ -122,10 +123,11 @@ export const structure = (S, context) => {
         .title('Pages')
         .items([
           ...PAGE_GROUPS.map(([title, filter]) =>
-            S.listItem().id(`pages-${slug(title)}`).title(title).schemaType('page').child(docs(`pages-${slug(title)}`, title, 'page', filter, [{field: 'path', direction: 'asc'}])),
+            S.listItem().id(`pages-${slug(title)}`).title(title).schemaType('page').child(docs(`pages-${slug(title)}`, title, 'page', `(${filter}) && archived != true`, [{field: 'path', direction: 'asc'}])),
           ),
           S.divider(),
-          S.listItem().id('pages-all').title('All pages, A to Z').schemaType('page').child(docs('pages-all', 'All pages', 'page', '_type == "page"', [{field: 'path', direction: 'asc'}])),
+          S.listItem().id('pages-all').title('All pages, A to Z').schemaType('page').child(docs('pages-all', 'All pages', 'page', '_type == "page" && archived != true', [{field: 'path', direction: 'asc'}])),
+          S.listItem().id('pages-archived').title('Archived pages').icon(ArchiveIcon).schemaType('page').child(docs('pages-archived', 'Archived pages (off the website, kept here)', 'page', '_type == "page" && archived == true', [{field: 'path', direction: 'asc'}])),
         ]),
     )
 

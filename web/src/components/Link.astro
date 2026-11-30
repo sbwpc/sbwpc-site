@@ -1,7 +1,11 @@
 ---
 // Link that opens outside sites in a new tab and keeps internal links normal.
-import {isExternal} from '../lib/data.js'
+// A link to an archived page (switched off in the Studio) is left out, so nothing on the site points at a missing page.
+import {isExternal, loadAll, pathOf} from '../lib/data.js'
 const {href = '#', ...rest} = Astro.props
 const ext = isExternal(href)
+const {archivedPaths} = await loadAll()
+const target = pathOf(href)
+const archived = Boolean(target && archivedPaths.has(target))
 ---
-<a href={href} {...rest} {...(ext ? {target: '_blank', rel: 'noopener'} : {})}><slot />{ext && <span class="sr-only"> (opens in a new tab)</span>}</a>
+{!archived && <a href={href} {...rest} {...(ext ? {target: '_blank', rel: 'noopener'} : {})}><slot />{ext && <span class="sr-only"> (opens in a new tab)</span>}</a>}

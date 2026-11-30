@@ -440,12 +440,18 @@ $$('.g-band').forEach((band) => {
       <a class="mail-opt" href="${outlook}" target="_blank" rel="noopener">Open in Outlook</a>
       <a class="mail-opt" href="${a.href}" data-native>Use my email app</a>
       <button class="mail-opt" type="button" data-copy>Copy address</button>`
-    document.body.appendChild(menu)
+    // A modal <dialog> (the board profile pop-up) is drawn above everything else on the page, so the menu has to
+    // live inside it, placed against the screen instead of the page.
+    const dialog = a.closest('dialog[open]')
+    ;(dialog || document.body).appendChild(menu)
     const r = a.getBoundingClientRect()
     const w = menu.offsetWidth
-    const left = Math.min(Math.max(12, r.left + scrollX), scrollX + document.documentElement.clientWidth - w - 12)
-    let top = r.bottom + scrollY + 8
-    if (r.bottom + menu.offsetHeight + 16 > innerHeight && r.top > menu.offsetHeight + 16) top = r.top + scrollY - menu.offsetHeight - 8
+    const dx = dialog ? 0 : scrollX
+    const dy = dialog ? 0 : scrollY
+    if (dialog) menu.style.position = 'fixed'
+    const left = Math.min(Math.max(12, r.left + dx), dx + document.documentElement.clientWidth - w - 12)
+    let top = r.bottom + dy + 8
+    if (r.bottom + menu.offsetHeight + 16 > innerHeight && r.top > menu.offsetHeight + 16) top = r.top + dy - menu.offsetHeight - 8
     menu.style.left = `${left}px`
     menu.style.top = `${top}px`
     menu.querySelector('.mail-opt').focus()

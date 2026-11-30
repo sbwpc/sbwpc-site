@@ -17,7 +17,7 @@ const year = new Date().getFullYear()
     </div>
     <div class="footer-about">
       <p class="footer-h">About SBWPC</p>
-      <p>{ABOUT_TEXT}</p>
+      <p>{settings.footerAbout || ABOUT_TEXT}</p>
     </div>
     <div class="footer-cols">
       {(settings.footerColumns || []).map((col) => (

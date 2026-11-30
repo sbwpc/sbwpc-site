@@ -30,12 +30,43 @@ export function explainersAfter(pages, page) {
 }
 export const previewReady = () => Boolean(previewToken())
 
+// '/elections/past/#top' -> 'elections/past' ('/' -> 'home'). Returns null for outside links and mailto:, tel: and # links.
+export function pathOf(url) {
+  let p = String(url || '').trim().replace(/^https?:\/\/(www\.)?sbwpc\.org(?=\/|$)/i, '')
+  if (!p.startsWith('/')) return null
+  p = p.split('#')[0].split('?')[0].replace(/^\/+|\/+$/g, '')
+  return p === '' ? 'home' : p
+}
+
+// Archived pages (the "Archived" switch on a page in the Studio) are left out of the site, and every menu and
+// footer link that points at one is dropped, so editors never have to touch the menus. Switch the page back on
+// and the links return by themselves. A top-level menu item whose own page is archived keeps its dropdown.
+function withoutArchived(settings, archived) {
+  if (!archived.size) return settings
+  const live = (url) => {
+    const p = pathOf(url)
+    return !(p && archived.has(p))
+  }
+  const nav = (settings.nav || [])
+    .map((item) => ({...item, url: live(item.url) ? item.url : undefined, children: (item.children || []).filter((c) => live(c.url))}))
+    .filter((item) => item.children.length > 0 || item.url)
+  const footerColumns = (settings.footerColumns || [])
+    .map((col) => ({...col, links: (col.links || []).filter((l) => live(l.url))}))
+    .filter((col) => col.links.length > 0)
+  return {...settings, nav, footerColumns}
+}
+
 function shape(docs) {
   const by = (t) => docs.filter((d) => d._type === t)
   const sortOrder = (a, b) => (a.order ?? 999) - (b.order ?? 999)
+  const allPages = by('page')
+  const archivedPages = allPages.filter((p) => p.archived === true)
+  const archived = new Set(archivedPages.map((p) => p.path).filter(Boolean))
   return {
-    settings: docs.find((d) => d._type === 'siteSettings') || {},
-    pages: by('page'),
+    settings: withoutArchived(docs.find((d) => d._type === 'siteSettings') || {}, archived),
+    pages: allPages.filter((p) => p.archived !== true),
+    archivedPages,
+    archivedPaths: archived,
     posts: by('post').sort((a, b) => (b.date || '').localeCompare(a.date || '')),
     events: by('event').sort((a, b) => (a.start || '').localeCompare(b.start || '')),
     people: by('person').sort(sortOrder),

@@ -60,6 +60,14 @@ export const siteSettings = defineType({
       ],
     }),
     defineField({
+      name: 'footerAbout',
+      title: 'About SBWPC blurb',
+      type: 'text',
+      rows: 5,
+      group: 'footer',
+      description: 'The short paragraph under "About SBWPC" in the footer of every page. If you empty this box, the site goes back to its standard wording.',
+    }),
+    defineField({
       name: 'footerColumns',
       type: 'array',
       group: 'footer',
@@ -99,6 +107,14 @@ export const page = defineType({
     {name: 'seo', title: 'Search and sharing'},
   ],
   fields: [
+    defineField({
+      name: 'archived',
+      title: 'Archived',
+      type: 'boolean',
+      group: 'content',
+      initialValue: false,
+      description: 'Switch on to take this page off the website and out of the menus and footer. Nothing is deleted: the page stays in the Studio under Pages > Archived pages. Switch it off and publish to bring it back.',
+    }),
     defineField({name: 'title', type: 'string', group: 'content', validation: (r) => r.required()}),
     defineField({
       name: 'path',
@@ -113,7 +129,10 @@ export const page = defineType({
     {...sections, group: 'content'},
     defineField({name: 'seo', type: 'seo', group: 'seo'}),
   ],
-  preview: {select: {title: 'title', subtitle: 'path'}},
+  preview: {
+    select: {title: 'title', path: 'path', archived: 'archived'},
+    prepare: ({title, path, archived}) => ({title: archived ? `${title} (archived)` : title, subtitle: path}),
+  },
 })
 
 export const post = defineType({

@@ -1,5 +1,8 @@
 ---
 import Layout from '../layouts/Layout.astro'
+import {loadAll} from '../lib/data.js'
+const {pages} = await loadAll()
+const electionCenterLive = pages.some((p) => p.path === 'elections')
 ---
 <Layout title="Page not found" path="404" noBanner>
   <section class="section tone-cream notfound">
@@ -8,7 +11,7 @@ import Layout from '../layouts/Layout.astro'
       <p class="lede">The SBWPC site was recently rebuilt, so some addresses changed. These are the most visited places:</p>
       <div class="buttons">
         <a class="btn" href="/elections/endorsements">2026 Endorsements</a>
-        <a class="btn secondary" href="/elections">Election Center</a>
+        {electionCenterLive && <a class="btn secondary" href="/elections">Election Center</a>}
         <a class="btn secondary" href="/events">Events</a>
         <a class="btn secondary" href="/">Home</a>
       </div>

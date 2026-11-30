@@ -71,8 +71,9 @@ export const pageUrl = (path) => (path === 'home' || !path ? SITE + '/' : SITE +
 
 // Shown as the byline on news posts and explainers, and as the About block in the footer.
 export const BYLINE = 'SBWPC'
+// Standard wording. Editors can replace it in the Studio under Site settings > Footer; this is used when that field is empty.
 export const ABOUT_TEXT =
-  "The Santa Barbara Women's Political Committee (SBWPC) is a feminist political action committee serving Santa Barbara County, California. Founded in 1987 by Gayle Binion, Lois Phillips and Susan Rose, it endorses candidates and ballot measures that support gender, race and LGBTQ+ equality, helps women prepare to run for office, and advocates on local and state policy. Its motto is Access, Voice, Power."
+  "Founded in 1987, the Santa Barbara Women's Political Committee (SBWPC) is a non-partisan, feminist political action committee serving Santa Barbara County, California. We endorse candidates and ballot measures that support gender, race and LGBTQ+ equality, help women prepare to run for office, and advocate on local and state policy."
 
 // ---------- JSON-LD ----------
 export function orgLd(settings = {}) {

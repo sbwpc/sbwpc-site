@@ -1517,6 +1517,29 @@ html.locked body {
   background: var(--white);
 }
 
+/* Letters to legislators */
+.letters {
+  display: grid;
+  gap: 2.5rem;
+}
+.letters-year {
+  scroll-margin-top: calc(var(--header-h) + 4rem);
+}
+.letters-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.letter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.letter .links {
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+
 /* Events */
 .events {
   list-style: none;

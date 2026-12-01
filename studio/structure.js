@@ -160,6 +160,7 @@ export const structure = (S, context) => {
       S.divider(),
       pages,
       typeList('albums', 'Photo albums', 'album', [{field: 'date', direction: 'desc'}], ImagesIcon),
+      typeList('letters', 'Letters to legislators', 'letter', [{field: 'date', direction: 'desc'}], DocumentsIcon),
       S.divider(),
       S.listItem().id('siteSettings').title('Site settings (menu, footer, banner)').icon(CogIcon).child(S.document().schemaType('siteSettings').documentId('siteSettings').views([S.view.form().title('Edit'), S.view.component(PreviewPane).title('Preview')])),
       otherLists,

@@ -76,6 +76,7 @@ function shape(docs) {
     actions: by('action').sort(sortOrder),
     opportunities: by('opportunity').sort(sortOrder),
     albums: by('album').sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+    letters: by('letter').sort((a, b) => (b.date || '').localeCompare(a.date || '')),
   }
 }
 
@@ -171,6 +172,14 @@ export function img(image, {width = 1600, aspect} = {}) {
     }
   }
   return null
+}
+
+// ---------- Files (PDFs uploaded in the Studio) ----------
+// 'file-abc123-pdf' -> https://cdn.sanity.io/files/<project>/<dataset>/abc123.pdf
+export function fileUrl(file) {
+  const ref = file?.asset?._ref || ''
+  const m = ref.match(/^file-(.+)-([a-z0-9]+)$/i)
+  return m ? `https://cdn.sanity.io/files/${projectId || 'coo0nu6y'}/${dataset}/${m[1]}.${m[2]}` : null
 }
 
 // ---------- Links ----------

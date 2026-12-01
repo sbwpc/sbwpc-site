@@ -1,0 +1,47 @@
+---
+// Letters to legislators, grouped by year, newest first. Each letter is a PDF uploaded in the Studio.
+import Link from '../Link.astro'
+import {fileUrl, fmtDate} from '../../lib/data.js'
+const {items} = Astro.props
+const years = [...new Set(items.map((l) => (l.date || '').slice(0, 4)).filter(Boolean))].sort().reverse()
+---
+{items.length > 0 && (
+  <div class="letters">
+    {years.length > 1 && (
+      <nav class="chips jump" aria-label="Jump to a year">
+        {years.map((y) => <a class="chip" href={`#letters-${y}`}>{y}</a>)}
+      </nav>
+    )}
+    {years.map((y) => {
+      const list = items.filter((l) => (l.date || '').startsWith(y))
+      return (
+        <section class="letters-year" id={`letters-${y}`} data-reveal>
+          <div class="pos-area-head">
+            <span class="num" aria-hidden="true">{y.slice(2)}</span>
+            <h3 class="h3">{y}</h3>
+          </div>
+          <ul class="grid c2 letters-list">
+            {list.map((l) => {
+              const pdf = fileUrl(l.pdf)
+              return (
+                <li class="card letter">
+                  <div class="action-top">
+                    {l.stance && <span class="tag">{l.stance}</span>}
+                    {l.level && <span class="tag">{l.level}</span>}
+                  </div>
+                  <h4 class="h3 card-title">{l.title}</h4>
+                  <p class="meta">{[l.billNumber, l.recipient, fmtDate(l.date)].filter(Boolean).join(' · ')}</p>
+                  {l.summary && <p class="body">{l.summary}</p>}
+                  <div class="links">
+                    {pdf && <Link href={pdf} class="btn small">Read the letter (PDF)</Link>}
+                    {l.officialUrl && <Link href={l.officialUrl} class="btn small secondary">Bill or official record</Link>}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )
+    })}
+  </div>
+)}

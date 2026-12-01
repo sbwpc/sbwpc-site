@@ -10,6 +10,7 @@ import Actions from '../collections/Actions.astro'
 import Opportunities from '../collections/Opportunities.astro'
 import Explainers from '../collections/Explainers.astro'
 import Albums from '../collections/Albums.astro'
+import Letters from '../collections/Letters.astro'
 import {loadAll, upcomingEvents, pastEvents} from '../../lib/data.js'
 const {s} = Astro.props
 const d = await loadAll()
@@ -27,6 +28,7 @@ if (c === 'actions') items = d.actions
 if (c === 'opportunities') items = d.opportunities
 if (c === 'explainers') items = d.pages.filter((p) => p.path?.startsWith('advocacy/explainers/'))
 if (c === 'albums') items = d.albums
+if (c === 'letters') items = lim(d.letters)
 const tone = s.tone || 'white'
 ---
 <Shell s={s}>
@@ -40,4 +42,5 @@ const tone = s.tone || 'white'
   {c === 'opportunities' && <Opportunities items={items} />}
   {c === 'explainers' && <Explainers items={items} />}
   {c === 'albums' && <Albums items={items} />}
+  {c === 'letters' && <Letters items={items} />}
 </Shell>

@@ -301,4 +301,26 @@ export const album = defineType({
   preview: {select: {title: 'title', subtitle: 'date', media: 'images.0'}},
 })
 
-export default [siteSettings, page, post, event, person, committee, position, endorsement, action, opportunity, album]
+export const letter = defineType({
+  name: 'letter',
+  title: 'Letter to a legislator',
+  type: 'document',
+  fields: [
+    defineField({name: 'title', type: 'string', description: 'Bill number and name, like H.R. 4176 (Goldman) No Secret Police Act', validation: (r) => r.required()}),
+    defineField({name: 'date', title: 'Date of the letter', type: 'date', validation: (r) => r.required()}),
+    defineField({name: 'billNumber', title: 'Bill number', type: 'string', description: 'Optional. Like H.R. 4176 or SB 54'}),
+    defineField({name: 'level', title: 'Level of government', type: 'string', options: {list: ['Federal', 'California', 'Local'], layout: 'radio', direction: 'horizontal'}, initialValue: 'Federal'}),
+    defineField({name: 'stance', title: 'Our position', type: 'string', options: {list: ['Support', 'Oppose', 'Thank you', 'Request for action'], layout: 'radio', direction: 'horizontal'}, initialValue: 'Support'}),
+    defineField({name: 'recipient', title: 'Written to', type: 'string', description: 'Optional. Like Rep. Dan Goldman'}),
+    defineField({name: 'summary', type: 'text', rows: 3, description: 'One or two plain sentences about what the letter says'}),
+    defineField({name: 'pdf', title: 'Letter (PDF)', type: 'file', options: {accept: '.pdf'}, validation: (r) => r.required()}),
+    defineField({name: 'officialUrl', title: 'Link to the bill or official record', type: 'url', description: 'Optional'}),
+  ],
+  orderings: [{title: 'Newest', name: 'dateDesc', by: [{field: 'date', direction: 'desc'}]}],
+  preview: {
+    select: {title: 'title', date: 'date', stance: 'stance', level: 'level'},
+    prepare: ({title, date, stance, level}) => ({title, subtitle: [date, stance, level].filter(Boolean).join(' | ')}),
+  },
+})
+
+export default [siteSettings, page, post, event, person, committee, position, endorsement, action, opportunity, album, letter]

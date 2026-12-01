@@ -2,7 +2,7 @@
 """SBWPC website edits, round 2 (12/1/26): legislator interviews and the letters library.
 
 What it does
-  1. Legislator interviews: creates one page per interview under advocacy/legislator-interviews/
+  1. Legislator interviews: creates (or rewrites) one page per interview under advocacy/legislator-interviews/
      (monique-limon, gregg-hart, salud-carbajal) from the three Word documents SBWPC sent
      (converted to Markdown in round2-source/), and adds a "Read the Interview" button to each card on
      the Legislator Interviews page.
@@ -18,7 +18,9 @@ Safe by design
   - Skips a page that has an unpublished draft (someone is mid-edit in the Studio).
   - Each patch checks the document's current revision, so a concurrent edit makes the write fail
     instead of being overwritten.
-  - Safe to run twice: buttons and sections that are already in place are skipped.
+  - Safe to run twice: buttons and sections that are already in place are skipped, and a letter that already
+    exists is never overwritten. The three interview pages ARE rewritten from round2-source/ on every run, so do not
+    run it again after the client has edited those pages.
   - Everything goes in one transaction, so the site rebuilds once.
 
 Usage
@@ -47,7 +49,7 @@ INTERVIEWS = [
     {
         'slug': 'monique-limon', 'card': '1ff8a7b5', 'file': 'monique-limon.md', 'skip': 2,
         'name': 'Monique Limón', 'office': 'California Senate President pro Tempore · District 21',
-        'date': 'December 3, 2025',
+        'date': 'December 3, 2025', 'kicker': 'California State Senate \u00b7 Interviewed December 3, 2025',
         'body': ("Legislative and Advocacy Committee members Emily Zacarias and Amrita Salm met with the Senate President "
                  "pro Tempore for a look back at the year and ahead to 2026."),
         'seo': ("SBWPC's interview with California Senate President pro Tempore Monique Limón on mentoring, "
@@ -56,7 +58,7 @@ INTERVIEWS = [
     {
         'slug': 'gregg-hart', 'card': '96da2f59', 'file': 'gregg-hart.md', 'skip': 1,
         'name': 'Gregg Hart', 'office': 'California Assemblymember · District 37',
-        'date': 'November 6, 2025',
+        'date': 'November 6, 2025', 'kicker': 'California State Assembly \u00b7 Interviewed November 6, 2025',
         'body': "Legislative & Advocacy Committee members Sue Derogatis and Anna DiStefano interviewed Assemblymember Hart.",
         'seo': ("SBWPC's interview with Assemblymember Gregg Hart on gender equity, the state budget, "
                 "federal policy, offshore oil oversight and public information."),
@@ -64,7 +66,7 @@ INTERVIEWS = [
     {
         'slug': 'salud-carbajal', 'card': '4c5bde74', 'file': 'salud-carbajal.md', 'skip': 3,
         'name': 'Salud Carbajal', 'office': 'U.S. Representative · California District 24',
-        'date': 'November 25, 2025',
+        'date': 'November 25, 2025', 'kicker': 'United States House of Representatives \u00b7 Interviewed November 25, 2025',
         'body': "SBWPC members Diana Villanueva, Lynn Carter and Jeannie Low met with Congressman Carbajal.",
         'seo': ("SBWPC's meeting with Congressman Salud Carbajal on congressional oversight, immigration enforcement, "
                 "Vandenberg launches, Gaza, childcare, housing and voting rights."),
@@ -77,6 +79,15 @@ TYPOS = [
     ('Gopvernment', 'Government'),
     ('an included humanitarian aid', 'and included humanitarian aid'),
     ('Marjorie Taylor Green', 'Marjorie Taylor Greene'),
+    ('to the Congressmen the issue', 'to the Congressman the issue'),
+    ('The bills would shift', 'The bill would shift'),
+    ('(CCAAA) .', '(CCAAA).'),
+    ('Republicans and Congress and seemingly', 'Republicans in Congress and seemingly'),
+    ('Pro Tem Limon', 'Pro Tem Lim\u00f3n'),
+    ('all hands-on deck', 'all hands on deck'),
+    # The March 2024 Annex A entry stops mid-sentence in the Word file. Finished from the section topic.
+    ('arguing such a pause would allow humanitarian aid to reach',
+     'arguing such a pause would allow humanitarian aid to reach civilians in Gaza.'),
 ]
 
 LETTER = {
@@ -282,6 +293,18 @@ def main():
         section = next(s for s in iv['sections'] if s['_key'] == INTERVIEWS_SECTION)
         for spec in INTERVIEWS:
             card = next(c for c in section['cards'] if c['_key'] == spec['card'])
+            cardref = f'sections[_key=="{INTERVIEWS_SECTION}"].cards[_key=="{spec["card"]}"]'
+            if card.get('kicker') != spec['kicker']:
+                print(f'Card  {spec["name"]}: date line now says "{spec["kicker"]}" (was "{card.get("kicker")}")')
+                mutations.append({'patch': {'id': INTERVIEWS_PAGE, 'ifRevisionID': iv['_rev'], 'set': {cardref + '.kicker': spec['kicker']}}})
+            details = card.get('details', [])
+            published = next((d for d in details if d.get('label') == 'Published'), None)
+            if published and not any(d.get('label') == 'Interviewed' for d in details):
+                # The people-card layout shows "details" rows (not the kicker), so this is the row visitors see.
+                print(f'Card  {spec["name"]}: add "Interviewed {spec["date"]}" row above Published')
+                stat = {'_type': 'stat', '_key': key(), 'label': 'Interviewed', 'value': spec['date']}
+                mutations.append({'patch': {'id': INTERVIEWS_PAGE, 'ifRevisionID': iv['_rev'],
+                                            'insert': {'before': cardref + f'.details[_key=="{published["_key"]}"]', 'items': [stat]}}})
             if any(l.get('label') == 'Read the Interview' for l in card.get('links', [])):
                 print(f'Card  {spec["name"]}: button already there, skipped')
                 continue
@@ -301,8 +324,8 @@ def main():
         else:
             asset = 'file-DRYRUN-pdf'
         letter = dict(LETTER, pdf={'_type': 'file', 'asset': {'_type': 'reference', '_ref': asset}})
-        print(f'Letter {LETTER["title"]} (PDF {asset})')
-        mutations.append({'createOrReplace': letter})
+        print(f'Letter {LETTER["title"]} (PDF {asset})' + ('  already exists, kept as is' if LETTER['_id'] in docs else ''))
+        mutations.append({'createIfNotExists': letter})
 
     # 4. The automatic list on the Letters and Statements page
     lp = docs.get(LETTERS_PAGE)

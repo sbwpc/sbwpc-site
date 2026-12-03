@@ -20,7 +20,7 @@ export async function startSite({port = 4321, env = {}} = {}) {
     SUPABASE_URL: 'http://localhost:54330', SUPABASE_SECRET_KEY: 'test-secret', PAYPAL_CLIENT_ID: 'test-client', PAYPAL_SECRET: 'test-paypal-secret',
     PAYPAL_ENV: 'sandbox', PAYPAL_API_BASE: 'http://localhost:54331', PAYPAL_WEBHOOK_ID: 'WH-TEST', URL: `http://localhost:${port}`,
     GMAIL_SA_EMAIL: 'sbwpc-mailer@test-project.iam.gserviceaccount.com', GMAIL_SA_KEY: Buffer.from(keys.privateKey).toString('base64'), MAIL_MODE: 'live',
-    SANITY_API_BASE: 'http://localhost:54333', SANITY_PROJECT_ID: 'coo0nu6y', GOOGLE_TOKEN_URL: 'http://localhost:54332/token', GMAIL_API_BASE: 'http://localhost:54332', SUPABASE_AUTH_HOOK_SECRET: 'v1,whsec_' + Buffer.from('local-test-hook-secret').toString('base64'), ...env,
+    SANITY_API_BASE: 'http://localhost:54333', SANITY_PROJECT_ID: 'coo0nu6y', GOOGLE_TOKEN_URL: 'http://localhost:54332/token', GMAIL_API_BASE: 'http://localhost:54332', ENDORSEMENT_INTAKE_SECRET: 'test-intake-secret-0123456789', SUPABASE_AUTH_HOOK_SECRET: 'v1,whsec_' + Buffer.from('local-test-hook-secret').toString('base64'), ...env,
   })
   const shim = await startShim()
   const paypal = await startPayPalMock()
@@ -31,7 +31,7 @@ export async function startSite({port = 4321, env = {}} = {}) {
   const context = {waitUntil: (p) => pending.push(p)}
   const settle = async () => { while (pending.length) await pending.shift() }
   const fns = {}
-  for (const f of ['checkout-config', 'checkout-create', 'checkout-capture', 'checkout-renew', 'paypal-webhook', 'auth-email', 'plan-view', 'plan-cancel', 'plan-link', 'studio-login']) {
+  for (const f of ['checkout-config', 'checkout-create', 'checkout-capture', 'checkout-renew', 'paypal-webhook', 'auth-email', 'plan-view', 'plan-cancel', 'plan-link', 'studio-login', 'endorsement-intake', 'endorsement-requests']) {
     const mod = await import(`${WEB}/netlify/functions/${f}.mjs`)
     fns[mod.config.path] = mod
   }

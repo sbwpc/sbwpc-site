@@ -7,6 +7,7 @@ import {ComposeIcon} from '@sanity/icons/Compose'
 import {DocumentsIcon} from '@sanity/icons/Documents'
 import {FolderIcon} from '@sanity/icons/Folder'
 import {HelpCircleIcon} from '@sanity/icons/HelpCircle'
+import {InboxIcon} from '@sanity/icons/Inbox'
 import {ImagesIcon} from '@sanity/icons/Images'
 import {StarIcon} from '@sanity/icons/Star'
 import {UsersIcon} from '@sanity/icons/Users'
@@ -14,6 +15,7 @@ import {PlayIcon} from '@sanity/icons/Play'
 import {openHelp} from './tools/help/videos.js'
 import {StartHere} from './components/StartHere.jsx'
 import {MembersPane} from './components/MembersPane.jsx'
+import {EndorsementRequestsPane} from './components/EndorsementRequestsPane.jsx'
 import {PreviewPane} from './components/PreviewPane.jsx'
 
 const API = {apiVersion: '2025-02-19'}
@@ -156,6 +158,7 @@ export const structure = (S, context) => {
       news,
       events,
       endorsements,
+      S.listItem().id('endorsementRequests').title('Endorsement requests').icon(InboxIcon).child(S.component(EndorsementRequestsPane).id('endorsementRequests').title('Endorsement requests')),
       typeList('board', 'Board of Directors', 'person', byOrder, UsersIcon),
       S.divider(),
       pages,

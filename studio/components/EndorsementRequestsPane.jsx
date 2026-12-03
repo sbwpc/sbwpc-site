@@ -1,5 +1,6 @@
 import {useClient} from 'sanity'
 import {useCallback, useEffect, useMemo, useState} from 'react'
+import {buildCsv, csvName} from './endorsementCsv'
 
 // Responses to the Candidate Endorsement Request form. They are kept in the private member database, never in
 // the public Sanity dataset. The server checks the person's Studio sign-in before it sends anything.
@@ -77,6 +78,19 @@ export function EndorsementRequestsPane() {
     return rows.filter((r) => [r.candidate, r.office, r.email, ...r.answers.map((a) => a.a)].some((v) => String(v || '').toLowerCase().includes(q)))
   }, [rows, query])
 
+  // Saves the requests that are showing right now (so a search narrows the file too).
+  const download = useCallback(() => {
+    const blob = new Blob([buildCsv(shown)], {type: 'text/csv;charset=utf-8'})
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = csvName()
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }, [shown])
+
   return (
     <div style={wrap}>
       <h1 style={{margin: '0 0 10px', fontSize: 28}}>Endorsement requests</h1>
@@ -86,6 +100,9 @@ export function EndorsementRequestsPane() {
       <p style={{margin: '0 0 22px', display: 'flex', gap: 10, flexWrap: 'wrap'}}>
         <button type="button" onClick={load} style={button}>
           Refresh
+        </button>
+        <button type="button" onClick={download} disabled={shown.length === 0} style={{...quiet, ...(shown.length === 0 ? {opacity: 0.5, cursor: 'not-allowed'} : {})}}>
+          Download CSV
         </button>
         <a href={SHEET_URL} target="_blank" rel="noopener noreferrer" style={{...quiet, textDecoration: 'none'}}>
           Open the Google Sheet
@@ -102,6 +119,7 @@ export function EndorsementRequestsPane() {
           <input id="er-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} style={input} />
           <p style={{margin: '0 0 14px', ...muted}} aria-live="polite">
             {shown.length === rows.length ? `${rows.length} ${rows.length === 1 ? 'request' : 'requests'}` : `${shown.length} of ${rows.length} requests`}
+            {'. Download CSV saves the ones listed here.'}
           </p>
           {shown.map((r) => (
             <Request key={r.id} row={r} />

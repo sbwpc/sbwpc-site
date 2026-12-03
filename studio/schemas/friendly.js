@@ -247,9 +247,9 @@ export function friendly(types) {
       def.icon = icon
       def.description = description
       def.preview = {
-        select: {heading: 'heading', quote: 'quote', eyebrow: 'eyebrow', intro: 'intro', image: 'image', first: 'images.0'},
-        prepare: ({heading, quote, eyebrow, intro, image, first}) => ({
-          title: heading || quote || def.title,
+        select: {heading: 'heading', quote: 'quote', eyebrow: 'eyebrow', intro: 'intro', image: 'image', first: 'images.0', archived: 'archived'},
+        prepare: ({heading, quote, eyebrow, intro, image, first, archived}) => ({
+          title: `${heading || quote || def.title}${archived ? ' (hidden)' : ''}`,
           subtitle: [def.title, eyebrow || intro].filter(Boolean).join(': '),
           media: image || first || icon,
         }),

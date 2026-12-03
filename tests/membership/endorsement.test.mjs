@@ -97,6 +97,11 @@ ok('the browser pre-check from the Studio is answered', r.status === 204 && r.he
 const denied = JSON.stringify([await (await list('OUTSIDER-luke-000000000000000')).json(), await (await list('short')).json()])
 ok('refusals say nothing about which check failed or what is stored', !/not_project|sanity_session|malformed|endorsement_requests|candidate/i.test(denied), denied)
 
+await sql('alter table public.endorsement_requests rename to endorsement_requests_away')
+r = await list('MEMBER-luke-0000000000000000')
+ok('before the database file has been run the screen is told "not switched on", not a server error', r.status === 503 && (await r.json()).message === 'The responses list is not switched on yet.')
+await sql('alter table public.endorsement_requests_away rename to endorsement_requests')
+
 console.log('\n== The database keeps it private ==')
 const shim = `http://localhost:54330/rest/v1/endorsement_requests?select=*`
 let res = await fetch(shim, {headers: {apikey: 'public-anon-key'}})

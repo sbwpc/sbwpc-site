@@ -33,6 +33,8 @@ export default async (req) => {
     return reply(json({ok: true, rows}))
   } catch (err) {
     log('endorsement_requests.failed', {message: err.message})
+    // The database file for this screen has not been run yet
+    if (/could not find the table|does not exist/i.test(err.message)) return reply(fail(503, 'The responses list is not switched on yet.'))
     return reply(fail(502, 'We could not load the requests just now. Try again in a minute.'))
   }
 }

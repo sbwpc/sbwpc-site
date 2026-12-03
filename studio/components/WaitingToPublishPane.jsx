@@ -35,48 +35,63 @@ export function WaitingToPublishPane() {
   const [publishing, setPublishing] = useState(false)
   const cache = useRef(new Map())
   const request = useRef(0)
+  const [diag, setDiag] = useState('')
+  const runs = useRef(0)
+
+  // Keep the newest client and workspace in a box, so loading does not start over each time the screen redraws.
+  const latest = useRef({client, workspace})
+  latest.current = {client, workspace}
 
   // The same checks the Publish button runs. "willExist" lets an entry point to another one that is being published with it.
-  const validate = useCallback(
-    async (doc, willExist) => {
-      const probe = client.withConfig({perspective: 'raw', useCdn: false})
-      const markers = await validateDocument({
-        document: doc,
-        workspace,
-        getDocumentExists: async ({id}) => willExist.has(id) || (await probe.fetch('defined(*[_id == $id][0]._id)', {id})),
-      })
-      return problemsFrom(markers)
-    },
-    [client, workspace],
-  )
+  const validate = useCallback(async (doc, willExist) => {
+    const probe = latest.current.client.withConfig({perspective: 'raw', useCdn: false})
+    const markers = await validateDocument({
+      document: doc,
+      workspace: latest.current.workspace,
+      getDocumentExists: async ({id}) => willExist.has(id) || (await probe.fetch('defined(*[_id == $id][0]._id)', {id})),
+    })
+    return problemsFrom(markers)
+  }, [])
 
   const load = useCallback(
     async ({keepMessages = false} = {}) => {
       const mine = ++request.current
+      runs.current += 1
+      const t0 = Date.now()
+      const times = {}
       if (!keepMessages) {
         setProblem('')
         setDone('')
       }
       setConfirming(false)
       setRows(null)
+      setSelected(new Set())
       try {
-        const found = await loadWaiting(client, TYPES)
+        const found = await loadWaiting(latest.current.client, TYPES)
         if (mine !== request.current) return
         setRows(found)
         const changed = found.filter((r) => !r.unchanged)
-        const checked = await checkRows(changed, validate, {willExist: new Set(changed.map((r) => r.id)), cache: cache.current})
-        if (mine !== request.current) return
-        const byId = new Map(checked.map((r) => [r.id, r]))
-        const merged = found.map((r) => byId.get(r.id) || r)
-        setRows(merged)
-        setSelected(new Set(merged.filter((r) => r.problems && r.problems.length === 0).map((r) => r.id)))
+        const note = (r) => {
+          times[r.id] = Date.now() - t0
+          setDiag(`load runs: ${runs.current}. checked: ${Object.entries(times).map(([id, ms]) => `${id} ${(ms / 1000).toFixed(1)}s`).join(', ')}`)
+        }
+        await checkRows(changed, validate, {
+          willExist: new Set(changed.map((r) => r.id)),
+          cache: cache.current,
+          onRow: (r) => {
+            if (mine !== request.current) return
+            note(r)
+            setRows((prev) => (prev ? prev.map((x) => (x.id === r.id ? r : x)) : prev))
+            if (r.problems.length === 0) setSelected((prev) => new Set(prev).add(r.id))
+          },
+        })
       } catch (err) {
         if (mine !== request.current) return
         setProblem(err?.message ? `We could not load the list. ${err.message}` : 'We could not load the list just now. Try again in a minute.')
         setRows([])
       }
     },
-    [client, validate],
+    [validate],
   )
 
   useEffect(() => {
@@ -161,6 +176,7 @@ export function WaitingToPublishPane() {
         )}
       </p>
 
+      <p style={{margin: '0 0 8px', fontSize: 12, ...muted}}>{diag}</p>
       <div role="status" aria-live="polite">
         {done ? <p style={{margin: '0 0 14px', color: '#1b6e3c', fontWeight: 600}}>{done}</p> : null}
         {problem ? <p style={{margin: '0 0 14px', color: '#b3261e'}}>{problem}</p> : null}
@@ -185,7 +201,7 @@ export function WaitingToPublishPane() {
                 disabled={blocked || r.problems === null || publishing}
                 onChange={() => toggle(r.id)}
                 aria-label={`Include ${label(r)}`}
-                style={{marginTop: 5, width: 18, height: 18}}
+                style={{marginTop: 5, width: 18, height: 18, appearance: 'auto', WebkitAppearance: 'checkbox', accentColor: '#5e3795', cursor: 'pointer', flex: 'none'}}
               />
               <div style={{minWidth: 0, flex: 1}}>
                 <div style={{display: 'flex', flexWrap: 'wrap', gap: '4px 12px', alignItems: 'baseline'}}>

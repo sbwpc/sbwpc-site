@@ -6,6 +6,8 @@ import {
   sameAsLive,
   loadWaiting,
   checkRows,
+  SLOW_CHECK,
+  FAILED_CHECK,
   buildTransaction,
   publishChosen,
   problemsFrom,
@@ -161,6 +163,28 @@ console.log('\n== Checking each entry ==')
   ok('a check that throws blocks that row only', out[0].problems.length === 1 && /could not be checked/i.test(out[0].problems[0].message) && out[1].problems.length === 0)
   const empty = await checkRows([], never)
   ok('no rows is fine', Array.isArray(empty) && empty.length === 0)
+}
+
+{
+  const mk = (n) => ({id: n, draftId: `drafts.${n}`, draft: {_id: `drafts.${n}`, _rev: '1'}})
+  const rows = ['a', 'b', 'c', 'd'].map(mk)
+  const seen = []
+  await checkRows(rows, async () => [], {onRow: (r) => seen.push(r.id)})
+  ok('each row is reported as it finishes', seen.sort().join('') === 'abcd' && seen.length === 4, seen.join())
+  const hang = async (doc) => (doc._id === 'drafts.b' ? new Promise(() => {}) : [])
+  const t0 = Date.now()
+  const out = await checkRows(rows, hang, {timeoutMs: 40})
+  ok('a check that never finishes cannot hold up the others', Date.now() - t0 < 1500 && out[1].problems[0].message === SLOW_CHECK && out.filter((r) => r.problems.length === 0).length === 3, `${Date.now() - t0}ms`)
+  let calls = 0
+  const flaky = async () => { calls++; if (calls === 1) throw new Error('network'); return [] }
+  const cache = new Map()
+  const first = await checkRows([mk('x')], flaky, {cache})
+  const second = await checkRows([mk('x')], flaky, {cache})
+  ok('a failed check is not remembered, so Refresh tries again', first[0].problems[0].message === FAILED_CHECK && second[0].problems.length === 0 && calls === 2, `${calls}`)
+  const thrower = await checkRows([mk('y')], async () => { throw new Error('boom') }, {onRow: () => { throw new Error('screen blew up') }})
+  ok('a screen update that throws does not stop the checks', thrower.length === 1)
+  const sync = await checkRows([mk('z')], () => { throw new Error('sync throw') })
+  ok('a validator that throws at once is handled like one that rejects', sync[0].problems[0].message === FAILED_CHECK)
 }
 
 console.log('\n== The publish step ==')

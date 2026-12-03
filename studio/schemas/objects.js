@@ -154,6 +154,14 @@ const tones = [
 ]
 
 const common = [
+  defineField({
+    name: 'archived',
+    title: 'Archived (hide this section)',
+    type: 'boolean',
+    group: 'content',
+    initialValue: false,
+    description: 'Switch on to take this section off the website. Nothing is deleted: the section stays here, marked (hidden). Switch it off and publish to bring it back.',
+  }),
   defineField({name: 'eyebrow', type: 'string', group: 'heading'}),
   defineField({name: 'heading', type: 'string', group: 'heading'}),
   defineField({name: 'intro', type: 'text', rows: 3, group: 'heading'}),

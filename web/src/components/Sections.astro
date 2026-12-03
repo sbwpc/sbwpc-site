@@ -17,8 +17,10 @@ import Newsletter from './sections/Newsletter.astro'
 import Checkout from './sections/Checkout.astro'
 const map = {sectionText: Text, sectionCards: Cards, sectionStats: Stats, sectionSplit: Split, sectionQuote: Quote, sectionTimeline: Timeline, sectionNameList: NameList, sectionAccordion: Accordion, sectionLinks: Links, sectionCollection: Collection, sectionGallery: Gallery, sectionEmbed: Embed, sectionCta: Cta, sectionGive: Give, sectionNewsletter: Newsletter}
 const {sections = []} = Astro.props
+// A section switched to Archived in the Studio stays in the Studio but is not shown on the website.
+const shown = sections.filter((s) => s && s.archived !== true)
 ---
-{sections.map((s) => {
+{shown.map((s) => {
   // Give sections take payment on the page with the SBWPC checkout. The JotForm form is no longer shown.
   const C = s._type === 'sectionGive' ? Checkout : map[s._type]
   return C ? <C s={s} /> : null

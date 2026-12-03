@@ -60,7 +60,18 @@ export async function loadWaiting(client, types) {
 // ---------- Check ----------
 // validate(draft, willExist) resolves to a list of problems: [{path, message}]. An empty list means ready.
 // Results are remembered per draft revision, so a draft is only checked again after it is edited.
-export async function checkRows(rows, validate, {willExist, cache} = {}) {
+// A check that fails or takes too long blocks only its own row, and is not remembered, so Refresh tries it again.
+// onRow(result) is called as each row finishes, so the screen can fill in one entry at a time.
+export const SLOW_CHECK = 'This took too long to check. Open it and use its own Publish button.'
+export const FAILED_CHECK = 'This could not be checked. Open it and use its own Publish button.'
+
+const withTimeout = (promise, ms) => {
+  let timer
+  const slow = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('slow')), ms) })
+  return Promise.race([promise, slow]).finally(() => clearTimeout(timer))
+}
+
+export async function checkRows(rows, validate, {willExist, cache, onRow, timeoutMs = 60000} = {}) {
   const exists = willExist || new Set(rows.map((r) => r.id))
   const out = new Array(rows.length)
   let next = 0
@@ -72,13 +83,14 @@ export async function checkRows(rows, validate, {willExist, cache} = {}) {
       let problems = cache?.get(key)
       if (!problems) {
         try {
-          problems = await validate(row.draft, exists)
-        } catch {
-          problems = [{path: '', message: 'This could not be checked. Open it and use its own Publish button.'}]
+          problems = await withTimeout(Promise.resolve().then(() => validate(row.draft, exists)), timeoutMs)
+          cache?.set(key, problems)
+        } catch (err) {
+          problems = [{path: '', message: err?.message === 'slow' ? SLOW_CHECK : FAILED_CHECK}]
         }
-        cache?.set(key, problems)
       }
       out[i] = {...row, problems}
+      try { onRow?.(out[i]) } catch { /* a screen update must never stop the checks */ }
     }
   }
   await Promise.all(Array.from({length: Math.min(3, rows.length)}, worker))

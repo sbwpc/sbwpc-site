@@ -36,19 +36,21 @@ export function WaitingToPublishPane() {
   const cache = useRef(new Map())
   const request = useRef(0)
 
+  // Keep the newest client and workspace in a box, so loading does not start over each time the screen redraws.
+  const latest = useRef({client, workspace})
+  latest.current = {client, workspace}
+
   // The same checks the Publish button runs. "willExist" lets an entry point to another one that is being published with it.
-  const validate = useCallback(
-    async (doc, willExist) => {
-      const probe = client.withConfig({perspective: 'raw', useCdn: false})
-      const markers = await validateDocument({
-        document: doc,
-        workspace,
-        getDocumentExists: async ({id}) => willExist.has(id) || (await probe.fetch('defined(*[_id == $id][0]._id)', {id})),
-      })
-      return problemsFrom(markers)
-    },
-    [client, workspace],
-  )
+  const validate = useCallback(async (doc, willExist) => {
+    const {client: current, workspace: ws} = latest.current
+    const probe = current.withConfig({perspective: 'raw', useCdn: false})
+    const markers = await validateDocument({
+      document: doc,
+      workspace: ws,
+      getDocumentExists: async ({id}) => (willExist.has(id) ? true : probe.fetch('defined(*[_id == $id][0]._id)', {id})),
+    })
+    return problemsFrom(markers)
+  }, [])
 
   const load = useCallback(
     async ({keepMessages = false} = {}) => {
@@ -59,33 +61,56 @@ export function WaitingToPublishPane() {
       }
       setConfirming(false)
       setRows(null)
+      setSelected(new Set())
       try {
-        const found = await loadWaiting(client, TYPES)
+        const found = await loadWaiting(latest.current.client, TYPES)
         if (mine !== request.current) return
         setRows(found)
         const changed = found.filter((r) => !r.unchanged)
-        const checked = await checkRows(changed, validate, {willExist: new Set(changed.map((r) => r.id)), cache: cache.current})
-        if (mine !== request.current) return
-        const byId = new Map(checked.map((r) => [r.id, r]))
-        const merged = found.map((r) => byId.get(r.id) || r)
-        setRows(merged)
-        setSelected(new Set(merged.filter((r) => r.problems && r.problems.length === 0).map((r) => r.id)))
+        await checkRows(changed, validate, {
+          willExist: new Set(changed.map((r) => r.id)),
+          cache: cache.current,
+          onRow: (r) => {
+            if (mine !== request.current) return
+            setRows((prev) => (prev ? prev.map((x) => (x.id === r.id ? r : x)) : prev))
+            if (r.problems.length === 0) setSelected((prev) => new Set(prev).add(r.id))
+          },
+        })
       } catch (err) {
         if (mine !== request.current) return
         setProblem(err?.message ? `We could not load the list. ${err.message}` : 'We could not load the list just now. Try again in a minute.')
         setRows([])
       }
     },
-    [client, validate],
+    [validate],
   )
 
   useEffect(() => {
     load()
   }, [load])
 
+
   const waiting = useMemo(() => (rows || []).filter((r) => !r.unchanged), [rows])
   const matching = useMemo(() => (rows || []).filter((r) => r.unchanged), [rows])
   const checking = waiting.some((r) => r.problems === null)
+
+  // While entries are being checked or published, keep the screen drawing frames. Sanity's checks wait for an idle
+  // moment between fields, and in the hosted Studio the browser only grants idle moments while the screen is drawing.
+  // Without this, the first check of a big page took 20 to 30 seconds. With it, the whole list takes a few seconds.
+  const busy = checking || publishing
+  useEffect(() => {
+    if (!busy) return undefined
+    let on = true
+    let id = 0
+    const tick = () => {
+      if (on) id = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => {
+      on = false
+      cancelAnimationFrame(id)
+    }
+  }, [busy])
   const ready = waiting.filter((r) => r.problems && r.problems.length === 0)
   const chosen = ready.filter((r) => selected.has(r.id))
   const everyReadyChosen = chosen.length === ready.length
@@ -165,7 +190,7 @@ export function WaitingToPublishPane() {
         {done ? <p style={{margin: '0 0 14px', color: '#1b6e3c', fontWeight: 600}}>{done}</p> : null}
         {problem ? <p style={{margin: '0 0 14px', color: '#b3261e'}}>{problem}</p> : null}
         {rows === null ? <p style={muted}>Loading...</p> : null}
-        {rows !== null && checking ? <p style={muted}>Checking each entry...</p> : null}
+        {rows !== null && checking ? <p style={muted}>Checking each entry. This takes a few seconds.</p> : null}
       </div>
 
       {waiting.length > 0 ? (
@@ -185,7 +210,7 @@ export function WaitingToPublishPane() {
                 disabled={blocked || r.problems === null || publishing}
                 onChange={() => toggle(r.id)}
                 aria-label={`Include ${label(r)}`}
-                style={{marginTop: 5, width: 18, height: 18}}
+                style={{marginTop: 5, width: 18, height: 18, appearance: 'auto', WebkitAppearance: 'checkbox', accentColor: '#5e3795', cursor: 'pointer', flex: 'none'}}
               />
               <div style={{minWidth: 0, flex: 1}}>
                 <div style={{display: 'flex', flexWrap: 'wrap', gap: '4px 12px', alignItems: 'baseline'}}>

@@ -35,8 +35,6 @@ export function WaitingToPublishPane() {
   const [publishing, setPublishing] = useState(false)
   const cache = useRef(new Map())
   const request = useRef(0)
-  const [diag, setDiag] = useState('')
-  const runs = useRef(0)
 
   // Keep the newest client and workspace in a box, so loading does not start over each time the screen redraws.
   const latest = useRef({client, workspace})
@@ -44,11 +42,12 @@ export function WaitingToPublishPane() {
 
   // The same checks the Publish button runs. "willExist" lets an entry point to another one that is being published with it.
   const validate = useCallback(async (doc, willExist) => {
-    const probe = latest.current.client.withConfig({perspective: 'raw', useCdn: false})
+    const {client: current, workspace: ws} = latest.current
+    const probe = current.withConfig({perspective: 'raw', useCdn: false})
     const markers = await validateDocument({
       document: doc,
-      workspace: latest.current.workspace,
-      getDocumentExists: async ({id}) => willExist.has(id) || (await probe.fetch('defined(*[_id == $id][0]._id)', {id})),
+      workspace: ws,
+      getDocumentExists: async ({id}) => (willExist.has(id) ? true : probe.fetch('defined(*[_id == $id][0]._id)', {id})),
     })
     return problemsFrom(markers)
   }, [])
@@ -56,9 +55,6 @@ export function WaitingToPublishPane() {
   const load = useCallback(
     async ({keepMessages = false} = {}) => {
       const mine = ++request.current
-      runs.current += 1
-      const t0 = Date.now()
-      const times = {}
       if (!keepMessages) {
         setProblem('')
         setDone('')
@@ -71,16 +67,11 @@ export function WaitingToPublishPane() {
         if (mine !== request.current) return
         setRows(found)
         const changed = found.filter((r) => !r.unchanged)
-        const note = (r) => {
-          times[r.id] = Date.now() - t0
-          setDiag(`load runs: ${runs.current}. checked: ${Object.entries(times).map(([id, ms]) => `${id} ${(ms / 1000).toFixed(1)}s`).join(', ')}`)
-        }
         await checkRows(changed, validate, {
           willExist: new Set(changed.map((r) => r.id)),
           cache: cache.current,
           onRow: (r) => {
             if (mine !== request.current) return
-            note(r)
             setRows((prev) => (prev ? prev.map((x) => (x.id === r.id ? r : x)) : prev))
             if (r.problems.length === 0) setSelected((prev) => new Set(prev).add(r.id))
           },
@@ -98,9 +89,28 @@ export function WaitingToPublishPane() {
     load()
   }, [load])
 
+
   const waiting = useMemo(() => (rows || []).filter((r) => !r.unchanged), [rows])
   const matching = useMemo(() => (rows || []).filter((r) => r.unchanged), [rows])
   const checking = waiting.some((r) => r.problems === null)
+
+  // While entries are being checked or published, keep the screen drawing frames. Sanity's checks wait for an idle
+  // moment between fields, and in the hosted Studio the browser only grants idle moments while the screen is drawing.
+  // Without this, the first check of a big page took 20 to 30 seconds. With it, the whole list takes a few seconds.
+  const busy = checking || publishing
+  useEffect(() => {
+    if (!busy) return undefined
+    let on = true
+    let id = 0
+    const tick = () => {
+      if (on) id = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => {
+      on = false
+      cancelAnimationFrame(id)
+    }
+  }, [busy])
   const ready = waiting.filter((r) => r.problems && r.problems.length === 0)
   const chosen = ready.filter((r) => selected.has(r.id))
   const everyReadyChosen = chosen.length === ready.length
@@ -176,12 +186,11 @@ export function WaitingToPublishPane() {
         )}
       </p>
 
-      <p style={{margin: '0 0 8px', fontSize: 12, ...muted}}>{diag}</p>
       <div role="status" aria-live="polite">
         {done ? <p style={{margin: '0 0 14px', color: '#1b6e3c', fontWeight: 600}}>{done}</p> : null}
         {problem ? <p style={{margin: '0 0 14px', color: '#b3261e'}}>{problem}</p> : null}
         {rows === null ? <p style={muted}>Loading...</p> : null}
-        {rows !== null && checking ? <p style={muted}>Checking each entry...</p> : null}
+        {rows !== null && checking ? <p style={muted}>Checking each entry. This takes a few seconds.</p> : null}
       </div>
 
       {waiting.length > 0 ? (

@@ -71,7 +71,7 @@ const withTimeout = (promise, ms) => {
   return Promise.race([promise, slow]).finally(() => clearTimeout(timer))
 }
 
-export async function checkRows(rows, validate, {willExist, cache, onRow, timeoutMs = 25000} = {}) {
+export async function checkRows(rows, validate, {willExist, cache, onRow, timeoutMs = 60000} = {}) {
   const exists = willExist || new Set(rows.map((r) => r.id))
   const out = new Array(rows.length)
   let next = 0

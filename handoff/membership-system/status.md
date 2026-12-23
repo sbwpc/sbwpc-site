@@ -207,3 +207,15 @@ The client asked for one click from the Sanity Studio into the member admin, wit
 - Who gets in: anyone who can sign in to the Studio and is on the admins table. Sanity seats and admins table rows should match.
 - Run order for going live: merge and deploy the site, deploy the Studio, then run 005 in the Supabase SQL editor. Running 005 first locks everyone out until the function is live. To undo, put the aal2 line back in staff_role (001_foundation.sql has the old text).
 - Tests: studio-login.test.mjs (12), access_rules.sql cases 3a to 3e, admin.ui.mjs updated. flow, mail and plan suites still pass. The browser suite (admin.ui.mjs) has not been run since the change.
+
+## Membership notices to a second inbox (built December 23, 2026, branch membership-notices)
+The client asked (email of December 22, 2026) for the membership forms to be sent to info@sbwpc.org and to one more person, and for every other form to go to info@sbwpc.org.
+
+- New setting MAIL_MEMBERSHIP_ALSO_TO in Netlify: extra addresses, separated by commas. The address itself is kept out of this public repository.
+- Which notices go to the extra address: a new member, a renewal (including automatic renewals), and a membership check on the way. Each is one email addressed to info@sbwpc.org and the extra address together.
+- Which do not: donation notices, donation checks, failed or cancelled automatic payments, and everything sent to members themselves. Those are unchanged.
+- The notice holds the member's name, email, level, amount, date, payment method and transaction number. It does not hold the address, occupation or employer.
+- In test mode nothing reaches the extra address. The subject shows who it would have gone to.
+- Tests: mail.test.mjs now has 51 checks (8 new). All other suites pass. Two outdated checks in forms.ui.mjs that still expected JotForm on /join and /donate were brought up to date.
+- Where the other forms send their notices (checked December 23, 2026): Donate notices go to info@sbwpc.org. The Request Endorsement Google Form is owned by info@sbwpc.org and notifies that inbox. The Run for Office page still embeds the OLD endorsement form ("created inside of SBWPC"), whose responses do not reach info@sbwpc.org or the Studio's Endorsement requests screen; it should be switched to the new form in the Studio. The newsletter sign-up is the embedded Constant Contact form; its notification address is a Constant Contact account setting and was not checked.
+

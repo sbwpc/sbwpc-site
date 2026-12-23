@@ -5,6 +5,15 @@ import {env} from './http.mjs'
 
 export const mailFrom = () => env('MAIL_FROM') || 'info@sbwpc.org'
 export const staffInbox = () => env('MAIL_STAFF_TO') || mailFrom()
+// Notices about memberships (a new member, a renewal, a membership check on the way) go to the staff inbox and to
+// anyone listed in MAIL_MEMBERSHIP_ALSO_TO, a list of addresses separated by commas. The staff inbox always gets
+// its copy. The extra addresses live in the site settings, not in this public code.
+const ADDRESS = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/
+export function membershipInbox() {
+  const staff = staffInbox()
+  const extra = env('MAIL_MEMBERSHIP_ALSO_TO').split(/[,;\s]+/).map((a) => a.trim().toLowerCase()).filter((a) => ADDRESS.test(a))
+  return [...new Set([staff, ...extra.filter((a) => a !== staff.toLowerCase())])].join(', ')
+}
 export const mailConfigured = () => Boolean(env('GMAIL_SA_EMAIL') && env('GMAIL_SA_KEY'))
 // off: nothing is sent. test: everything goes to MAIL_TEST_TO instead of the real person. live: normal.
 export function mailMode() {

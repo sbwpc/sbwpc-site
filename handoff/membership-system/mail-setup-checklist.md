@@ -43,6 +43,7 @@ Open https://app.netlify.com/projects/sbwpc-org/configuration/env and add these 
 | `GMAIL_SA_KEY` | The private key from the downloaded file. Use the Terminal command below to copy it. |
 | `MAIL_MODE` | `test` |
 | `MAIL_TEST_TO` | Your own email address. In test mode every member email comes to you instead of the real person. |
+| `MAIL_MEMBERSHIP_ALSO_TO` | Optional. Extra addresses that get a copy of every membership notice (new member, renewal, membership check on the way), separated by commas. info@sbwpc.org always gets its copy. Not secret. Leave it out to send to info@sbwpc.org only. |
 
 To copy the private key, open Terminal and run this, replacing the file name with the one you downloaded:
 

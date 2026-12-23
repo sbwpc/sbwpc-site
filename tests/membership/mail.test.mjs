@@ -150,6 +150,35 @@ const stale = await post('/api/auth/email', hookBody, sign(hookBody, 'msg_3', Ma
 const bare = await post('/api/auth/email', hookBody)
 ok('a call that is unsigned, wrongly signed, altered or old sends nothing', [a.status, tampered.status, stale.status, bare.status].every((x) => x === 401) && mail.length === m0)
 
+console.log('\n== Membership notices to a second inbox ==')
+// Made-up address. The real one is a site setting and never appears in this repository.
+const both = 'info@sbwpc.org, membership@example.org'
+process.env.MAIL_MODE = 'live'
+process.env.MAIL_MEMBERSHIP_ALSO_TO = ' Membership@Example.org ; info@sbwpc.org, not-an-address, membership@example.org'
+let k0 = mail.length
+await pay({kind: 'dues', level: 'Friend', ...person({first_name: 'Eva', last_name: 'Second', email: 'eva@example.com'})})
+ok('a new member notice goes to the SBWPC inbox and the extra address, once each', last(both)?.subject.includes('New member: Eva Second (Friend)') && last(both).replyTo === 'eva@example.com' && mail.slice(k0).filter((m) => m.subject.includes('New member: Eva Second')).length === 1, JSON.stringify(mail.slice(k0).map((m) => [m.to, m.subject])))
+ok('the member\'s own receipt still goes only to the member', last('eva@example.com').subject === 'Welcome to SBWPC, Eva' && !mail.slice(k0).some((m) => m.to.includes('membership@example.org') && m.subject.includes('Welcome')))
+await pay({kind: 'dues', level: 'Advocate', ...person({first_name: 'Eva', last_name: 'Second', email: 'eva@example.com'})})
+ok('so does a renewal notice', last(both).subject.includes('Membership renewed: Eva Second'))
+await post('/api/checkout/create', {pay: 'check', kind: 'dues', level: 'Voice', ...person({first_name: 'Fay', last_name: 'Cheque', email: 'fay@example.com'})})
+await mailQueue()
+ok('and a membership check on the way', last(both).subject === 'Check on the way: $300 from Fay Cheque')
+k0 = mail.length
+await pay({kind: 'donation', amount: 75, ...person({first_name: 'Gil', last_name: 'Giver', email: 'gil@example.com'})})
+await post('/api/checkout/create', {pay: 'check', kind: 'donation', amount: 60, ...person({first_name: 'Hal', last_name: 'Giver', email: 'hal@example.com'})})
+await mailQueue()
+ok('donation notices and donation checks go to the SBWPC inbox only', last('info@sbwpc.org').subject === 'Check on the way: $60 from Hal Giver' && to('info@sbwpc.org').some((m) => m.subject.includes('New donation: $75 from Gil Giver')) && !mail.slice(k0).some((m) => m.to.includes('membership@example.org')), JSON.stringify(mail.slice(k0).map((m) => [m.to, m.subject])))
+process.env.MAIL_MODE = 'test'
+process.env.MAIL_TEST_TO = 'tester@example.com'
+await pay({kind: 'dues', level: 'Friend', ...person({first_name: 'Ida', last_name: 'Trial', email: 'ida@example.com'})})
+ok('in test mode nothing reaches the extra address', to('tester@example.com').some((m) => m.subject.includes(`[TEST for ${both}]`) && m.subject.includes('New member: Ida Trial')) && !mail.some((m) => m.to !== 'tester@example.com' && m.subject.includes('Ida Trial')), JSON.stringify(to('tester@example.com').map((m) => m.subject)))
+process.env.MAIL_MODE = 'live'
+delete process.env.MAIL_MEMBERSHIP_ALSO_TO
+await pay({kind: 'dues', level: 'Friend', ...person({first_name: 'Jo', last_name: 'Plain', email: 'jo@example.com'})})
+ok('with no extra address set, membership notices go to the SBWPC inbox alone', last('info@sbwpc.org').subject.includes('New member: Jo Plain (Friend)'))
+ok('every email is on record with who it went to', (await count(`status = 'sent' and to_email = '${both}'`)) === 3)
+
 console.log(`\n${pass} passed, ${failed} failed`)
 await site.close()
 process.exit(failed ? 1 : 0)

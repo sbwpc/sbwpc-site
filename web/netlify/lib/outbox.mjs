@@ -2,7 +2,7 @@
 // (check instructions) and by the daily reminder job. This sends them and records what happened.
 import {env, log} from './http.mjs'
 import {db, must} from './db.mjs'
-import {mailMode, sendMail, staffInbox} from './mail.mjs'
+import {mailMode, sendMail, staffInbox, membershipInbox} from './mail.mjs'
 import {receipt, checkInstructions, reminder, staffNotice, planLink, planStopped} from './emails.mjs'
 
 export const siteUrl = () => (env('URL') || 'https://sbwpc.org').replace(/\/$/, '')
@@ -32,7 +32,9 @@ async function compose(row) {
   if (row.kind === 'staff_notice') {
     const event = row.data?.event
     if (event === 'check_pledge' ? !checkout : !person || (!payment && !plan)) return null
-    return {to: staffInbox(), replyTo: person?.email || checkout?.payload?.email || undefined, ...staffNotice({...base, event, by: row.data?.by})}
+    // Someone filled in the membership form: a new member, a renewal, or a membership check on the way
+    const membershipForm = event === 'new_member' || event === 'renewal' || (event === 'check_pledge' && checkout.kind === 'dues')
+    return {to: membershipForm ? membershipInbox() : staffInbox(), replyTo: person?.email || checkout?.payload?.email || undefined, ...staffNotice({...base, event, by: row.data?.by})}
   }
   if (row.kind === 'plan_link') {
     // No point sending a link to a plan that has already ended

@@ -187,16 +187,16 @@ async function keyboard() {
   await browser.close()
 }
 
-// The live pages still use JotForm and do not load the new form or PayPal
+// The Join and Donate pages use the on-site form. The old JotForm frames are gone.
 {
   const {browser, page} = await open(DESK)
   let paypalLoaded = false
   page.on('request', (r) => { if (/paypal\.com\/sdk/.test(r.url())) paypalLoaded = true })
   await page.route(/jotfor|googletagmanager|constantcontact|ctctcdn/, (r) => r.abort())
   await page.goto(origin + '/join/')
-  ok('the live Join page is unchanged: JotForm form, no new checkout', (await page.locator('iframe.jf-frame').count()) === 1 && (await page.locator('.co-form').count()) === 0 && !paypalLoaded)
+  ok('the Join page takes payment on the page, with no JotForm frame, and loads PayPal only after a level is chosen', (await page.locator('iframe.jf-frame').count()) === 0 && (await page.locator('.co-form').count()) === 1 && !paypalLoaded)
   await page.goto(origin + '/donate/')
-  ok('the live Donate page is unchanged: JotForm form, no new checkout', (await page.locator('iframe.jf-frame').count()) === 1 && (await page.locator('.co-form').count()) === 0)
+  ok('the Donate page takes payment on the page, with no JotForm frame', (await page.locator('iframe.jf-frame').count()) === 0 && (await page.locator('.co-form').count()) === 1)
   const sm = fs.readFileSync(new URL('../../web/dist/sitemap-0.xml', import.meta.url), 'utf8')
   ok('preview and admin pages are left out of the sitemap', !sm.includes('preview') && !sm.includes('/admin'))
   await browser.close()
